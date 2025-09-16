@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Improvyu - Your Personal AI Interview</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/face-api.js@0.22.2/dist/face-api.min.js"></script>
+
+    <style>
+        body {
+            background-color: #0a0a0a !important;
+            color: #fff !important;
+            font-family: "Inter", sans-serif !important;
+        }
+
+        .rainbow-text {
+            background: linear-gradient(90deg, #ff0000, #ff7300, #fffb00, #48ff00, #00ffd5, #002bff, #7a00ff, #ff00c8, #ff0000);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-size: 200% auto;
+            animation: rainbow-animation 5s linear infinite;
+        }
+
+        @keyframes rainbow-animation {
+            to {
+                background-position: 200% center;
+            }
+        }
+
+        .glass-card {
+            background: rgba(26, 26, 26, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+        }
+
+        .interview-btn {
+            background: linear-gradient(90deg, rgba(135, 7, 255, 0.5), rgba(0, 117, 255, 0.5));
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            color: white;
+            transition: all 0.2s ease-in-out;
+            transform: scale(1);
+        }
+
+        .interview-btn:hover:not(:disabled) {
+            box-shadow: 0 0 15px rgba(135, 7, 255, 0.5);
+            transform: scale(1.03);
+            background: linear-gradient(90deg, rgba(135, 7, 255, 0.7), rgba(0, 117, 255, 0.7));
+        }
+        
+        .interview-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            transition: background-color 0.3s ease;
+        }
+        .status-idle { background-color: #f59e0b; }
+        .status-listening { background-color: #ef4444; animation: pulse 1.5s infinite; }
+        .status-processing { background-color: #3b82f6; }
+        .status-ready { background-color: #10b981; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-left-color: #8707ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col">
+    <div class="floating-particles"></div>
+
+    <header class="relative z-20 p-4 bg-black/20 backdrop-blur-sm border-b border-white/10">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <h1 class="text-2xl font-extrabold text-white tracking-wider">IMPROVYU</h1>
+            </div>
+            <a href="index.html" class="bg-white/10 hover:bg-white/20 text-white font-semibold py-2 px-4 rounded-lg transition">Back to Home</a>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8 flex-grow relative z-10">
+        <div id="upload-section" class="text-center glass-card p-8 md:p-12 max-w-3xl mx-auto">
+            <h2 class="text-4xl font-bold mb-6 rainbow-text">Begin Your Analysis</h2>
+            <p class="text-gray-300 mb-8 text-lg leading-relaxed">Upload your resume (PDF) to generate a personalized interview experience.</p>
+            <input type="file" id="resume-file" class="hidden" accept=".pdf">
+            <button id="select-resume-btn" class="interview-btn">
+                <span>Select Resume</span>
+            </button>
+            <p id="file-name" class="mt-6 text-gray-300 font-medium"></p>
+            
+            <div id="job-role-section" class="mt-6 hidden">
+                <label for="job-role" class="block text-lg font-semibold mb-2 text-white">Enter your target job role:</label>
+                <input type="text" id="job-role" class="w-full max-w-md mx-auto p-3 rounded-lg bg-black/30 text-white border border-white/20 mb-4 focus:ring-2 focus:ring-[#8707ff] focus:border-[#8707ff] outline-none" placeholder="e.g. Frontend Developer, Data Scientist"/>
+                <button id="submit-job-role" class="interview-btn">
+                    <span>Generate Questions</span>
+                </button>
+            </div>
+
+            <div id="upload-loader" class="hidden mt-6">
+                <div class="loader mx-auto"></div>
+                <p class="mt-4 text-gray-300">Analyzing resume and generating questions...</p>
+            </div>
+            <div id="upload-error" class="hidden mt-4 text-red-400 bg-red-900/50 p-3 rounded-lg"></div>
+        </div>
+
+        <div id="interview-container" class="hidden grid grid-cols-1 xl:grid-cols-5 gap-8 mt-8">
+            <div class="xl:col-span-3 glass-card p-6 flex flex-col">
+                <div id="avatar-container" class="relative bg-gradient-to-br from-purple-900/50 to-blue-900/50 rounded-lg aspect-video mb-6 overflow-hidden border border-purple-500/30">
+                    <canvas id="avatar-canvas" class="w-full h-full"></canvas>
+                </div>
+                <div class="flex items-center space-x-4 mb-6 p-4 bg-black/30 rounded-lg border border-white/10">
+                    <div id="status-dot" class="status-dot status-idle"></div>
+                    <span id="status-text" class="text-gray-300 font-medium">Awaiting interview start...</span>
+                </div>
+                <div class="bg-gradient-to-r from-purple-900/30 to-blue-900/30 p-6 rounded-lg flex-grow min-h-[120px] mb-6 border border-purple-500/20">
+                    <h3 id="question" class="text-xl text-purple-200 leading-relaxed">Welcome! Your personalized questions are ready.</h3>
+                </div>
+                <div class="flex flex-wrap gap-4 mb-6">
+                    <button id="start-interview-btn" class="interview-btn"><span>Start Interview</span></button>
+                    <button id="record-btn" class="interview-btn" disabled><span>Record Answer</span></button>
+                </div>
+                <div class="bg-black/20 rounded-lg p-4 max-h-80 overflow-y-auto border border-white/10">
+                    <h3 class="font-bold text-lg mb-4 text-white">Conversation Log:</h3>
+                    <div id="responses" class="space-y-4"></div>
+                </div>
+            </div>
+
+            <div class="xl:col-span-2 glass-card p-6 flex flex-col">
+                <h2 class="text-2xl font-bold mb-6 rainbow-text">Live Analysis</h2>
+                <div id="video-container" class="w-full aspect-video mb-6 relative bg-black rounded-lg border border-white/10">
+                    <video id="video" autoplay muted playsinline class="w-full h-full rounded-lg object-cover"></video>
+                    <div class="absolute top-2 right-2 bg-red-600 text-white px-2 py-1 rounded-md text-xs font-bold tracking-wider">LIVE</div>
+                </div>
+                <div id="report-results" class="hidden bg-gradient-to-br from-green-900/30 to-blue-900/30 p-6 rounded-lg border border-green-500/20">
+                    <h3 class="font-bold text-lg mb-4 text-white flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Final Report:
+                    </h3>
+                    <div id="report-content" class="bg-black/30 p-4 rounded-lg text-sm border border-white/10"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="w-full p-6 mt-12 text-center text-gray-400 text-sm border-t border-white/10 relative z-10">
+        <p>&copy; 2025 Improvyu. AI-Powered Interview Practice Platform.</p>
+    </footer>
+
+    <script src="./js/interview.js"></script>
+</body>
+</html>
